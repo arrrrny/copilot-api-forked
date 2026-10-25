@@ -6,7 +6,6 @@
     <string>com.copilot-api-forked</string>
     <key>ProgramArguments</key>
     <array>
-        <string>/bin/bash</string>
         <string>/Users/arrrrny/Developer/copilot-api-forked/scripts/ensure-running.sh</string>
     </array>
     <key>RunAtLoad</key>
