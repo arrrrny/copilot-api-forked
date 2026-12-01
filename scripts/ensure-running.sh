@@ -16,8 +16,12 @@ if [ ! -d node_modules/hono ]; then
   bun install
 fi
 
-if [ ! -f dist/main.js ]; then
-  echo "[ensure-running] dist/main.js missing - building..."
+if [ ! -f dist/main.js ] \
+  || [ -n "$(find src -newer dist/main.js -print -quit 2>/dev/null)" ]
+then
+  # The agent runs dist/, so a `git pull` alone would keep serving the previous
+  # build: rebuild whenever any source file is newer than the bundle.
+  echo "[ensure-running] dist/main.js missing or stale - building..."
   bun run build
 fi
 
