@@ -617,20 +617,26 @@ This gateway publishes a `models.dev`-shaped registry at `GET /api.json` that Ki
 
 ```bash
 kimi provider add http://localhost:4141/api.json --api-key local
-kimi provider list        # github-copilot (openai) + github-copilot-responses (openai_responses)
+kimi provider list        # github-copilot (openai)
 kimi -m github-copilot/claude-sonnet-5.5 -p "hello"
 ```
 
 - `--api-key` is the gateway's own `auth.apiKeys` value. While the gateway has no `auth.apiKeys` configured any placeholder (`local`) is accepted — but Kimi Code refuses to use a provider that carries no credential at all.
-- The registry publishes **two** providers, because Copilot gates models per endpoint:
-
-  | Provider                    | Type               | Serves                                                                       |
-  | --------------------------- | ------------------ | ---------------------------------------------------------------------------- |
-  | `github-copilot`            | `openai`           | models whose `supported_endpoints` include `/chat/completions`               |
-  | `github-copilot-responses`  | `openai_responses` | Responses-only models (`gpt-6-luna`, `gpt-5.3-codex`, `grok-*`, …)           |
-
+- One provider is published — `github-copilot`, typed `openai`, so Kimi Code streams through `/v1/chat/completions`. Only models whose `supported_endpoints` include `/chat/completions` are listed; Responses-only models (`gpt-6-luna`, `gpt-5.3-codex`, `grok-*`, …) are intentionally absent and stay reachable through `/v1/responses` for clients that speak it.
 - Advertised model ids are the **upstream** Copilot ids (`claude-sonnet-5.5`, not the hyphenated `claude-sonnet-5-5` that `/v1/models` shows), because those are the ids Copilot accepts. Both spellings — and the `[1m]` context marker — are accepted by `/v1/chat/completions` and `/v1/messages`, so aliases copied out of `/v1/models` keep working.
 - The registry is a snapshot taken when the import runs. Re-run `kimi provider add …` after Copilot changes its model list.
+
+## Running as a login service (macOS)
+
+`com.copilot-api-forked.plist` is the canonical LaunchAgent: it runs `scripts/ensure-running.sh` at login (`RunAtLoad`), keeps the server alive (`KeepAlive`), and installs dependencies / builds `dist/` itself if either is missing. `com.copilot-api-forked.logrotate.plist` caps its logs hourly.
+
+```bash
+cp com.copilot-api-forked.plist ~/Library/LaunchAgents/
+launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.copilot-api-forked.plist
+launchctl kickstart -k gui/$(id -u)/com.copilot-api-forked
+```
+
+Retire any older agent holding port 4141 first (`launchctl bootout gui/$(id -u)/<label>`) so only one process serves it.
 
 ## Plugin Integrations
 

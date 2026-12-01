@@ -28,29 +28,20 @@ export const apiJsonRoutes = new Hono()
  *    model id is what gets published — never a decorated variant.
  * 2. A provider's `type` decides the endpoint Kimi calls for every model
  *    under it, while Copilot gates models per endpoint via
- *    `supported_endpoints` (several models are Responses-only). Models are
- *    therefore grouped into one provider per endpoint family that serves
- *    them.
+ *    `supported_endpoints`. One OpenAI (streaming chat-completions) provider
+ *    is published, so only models that serve `/chat/completions` appear;
+ *    Responses-only models are reachable through `/v1/responses` directly.
  */
 
 const CHAT_COMPLETIONS_ENDPOINT = "/chat/completions"
-const RESPONSES_ENDPOINTS = ["/responses", "ws:/responses"]
 
 const DEFAULT_REASONING_EFFORTS = ["low", "medium", "high"]
 
-const declaredEndpoints = (model: Model): Array<string> =>
-  model.supported_endpoints ?? []
-
 /** Models that declare no endpoints predate the field; assume chat works. */
 const servesChatCompletions = (model: Model): boolean => {
-  const endpoints = declaredEndpoints(model)
+  const endpoints = model.supported_endpoints ?? []
   return endpoints.length === 0 || endpoints.includes(CHAT_COMPLETIONS_ENDPOINT)
 }
-
-const servesResponses = (model: Model): boolean =>
-  declaredEndpoints(model).some((endpoint) =>
-    RESPONSES_ENDPOINTS.includes(endpoint),
-  )
 
 const toRegistryModel = (model: Model): Record<string, unknown> => {
   const { capabilities } = model
@@ -117,15 +108,17 @@ const toModelMap = (models: Array<Model>): Record<string, unknown> =>
   Object.fromEntries(models.map((model) => [model.id, toRegistryModel(model)]))
 
 const buildCatalog = (origin: string): Record<string, unknown> => {
-  const models = (state.models?.data ?? []).filter(
-    (model) => model.capabilities.type !== "embeddings",
+  const chatModels = (state.models?.data ?? []).filter(
+    (model) =>
+      model.capabilities.type !== "embeddings" && servesChatCompletions(model),
   )
 
-  const providers: Record<string, unknown> = {}
+  if (chatModels.length === 0) {
+    return {}
+  }
 
-  const chatModels = models.filter((model) => servesChatCompletions(model))
-  if (chatModels.length > 0) {
-    providers["github-copilot"] = {
+  return {
+    "github-copilot": {
       id: "github-copilot",
       name: "GitHub Copilot",
       api: `${origin}/v1`,
@@ -133,23 +126,8 @@ const buildCatalog = (origin: string): Record<string, unknown> => {
       npm: "@ai-sdk/openai-compatible",
       doc: "https://docs.github.com/en/copilot",
       models: toModelMap(chatModels),
-    }
+    },
   }
-
-  const responsesModels = models.filter((model) => servesResponses(model))
-  if (responsesModels.length > 0) {
-    providers["github-copilot-responses"] = {
-      id: "github-copilot-responses",
-      name: "GitHub Copilot (Responses)",
-      api: `${origin}/v1`,
-      type: "openai_responses",
-      npm: "@ai-sdk/openai",
-      doc: "https://docs.github.com/en/copilot",
-      models: toModelMap(responsesModels),
-    }
-  }
-
-  return providers
 }
 
 const serveCatalog = async (requestUrl: string): Promise<Response> => {

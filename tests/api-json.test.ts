@@ -122,31 +122,26 @@ test("advertised model ids are the ids the server routes on", async () => {
   expect(entry.modalities?.input).toContain("image")
 })
 
-test("models are grouped by the endpoint family that serves them", async () => {
+test("publishes one OpenAI provider and skips Responses-only models", async () => {
   setModels([
     model("chat-only", { supported_endpoints: ["/chat/completions"] }),
     model("responses-only", { supported_endpoints: ["/responses"] }),
-    model("both", {
-      supported_endpoints: ["/chat/completions", "/responses"],
-    }),
+    model("both", { supported_endpoints: ["/chat/completions", "/responses"] }),
     model("legacy-undeclared"),
   ])
 
   const catalog = await readCatalog()
 
+  // One provider is enough: Kimi Code streams through /chat/completions, and a
+  // Responses-only model under an `openai` provider would only fail at call
+  // time.
+  expect(Object.keys(catalog)).toEqual(["github-copilot"])
+  expect(catalog["github-copilot"].type).toBe("openai")
   expect(Object.keys(catalog["github-copilot"].models).toSorted()).toEqual([
     "both",
     "chat-only",
     "legacy-undeclared",
   ])
-  expect(
-    Object.keys(catalog["github-copilot-responses"].models).toSorted(),
-  ).toEqual(["both", "responses-only"])
-  expect(catalog["github-copilot"].type).toBe("openai")
-  expect(catalog["github-copilot-responses"].type).toBe("openai_responses")
-  expect(catalog["github-copilot-responses"].api).toBe(
-    "http://127.0.0.1:4141/v1",
-  )
 })
 
 test("embeddings models and empty endpoint families are omitted", async () => {
