@@ -617,12 +617,20 @@ This gateway publishes a `models.dev`-shaped registry at `GET /api.json` that Ki
 
 ```bash
 kimi provider add http://localhost:4141/api.json --api-key local
-kimi provider list        # github-copilot (openai)
+kimi provider list        # github-copilot (openai) + github-copilot-responses (openai_responses)
 kimi -m github-copilot/claude-sonnet-5.5 -p "hello"
+kimi -m github-copilot-responses/mai-code-2 -p "hello"
 ```
 
 - `--api-key` is the gateway's own `auth.apiKeys` value. While the gateway has no `auth.apiKeys` configured any placeholder (`local`) is accepted — but Kimi Code refuses to use a provider that carries no credential at all.
-- One provider is published — `github-copilot`, typed `openai`, so Kimi Code streams through `/v1/chat/completions`. A model is listed only if its `supported_endpoints` include `/chat/completions` **and** it declares no Responses endpoint: Copilot's list is what a model *can* serve, not what your account may call. `mai-code-2` and `mai-code-2-flash` declare `/chat/completions` yet answer `no model endpoints available given user constraints` (`no_available_model_endpoints`) there while serving `/v1/responses` normally, so they are treated as Responses-only and stay out of the registry.
+- The registry publishes **two** providers whose model sets are a partition, because a provider's `type` fixes the endpoint Kimi calls for every model under it:
+
+  | Provider                   | Type               | Models                                                                    |
+  | -------------------------- | ------------------ | ------------------------------------------------------------------------- |
+  | `github-copilot`           | `openai`           | chat-capable, no Responses endpoint (`claude-*`, `gemini-*`, `kimi-k3`)   |
+  | `github-copilot-responses` | `openai_responses` | every model with a Responses endpoint (`mai-code-*`, `gpt-*`, `grok-*`)   |
+
+  Nothing is listed twice and no alias can only fail. `supported_endpoints` is what a model *can* serve, not what your account may call: `mai-code-2` declares `/chat/completions` yet answers `no model endpoints available given user constraints` (`no_available_model_endpoints`) there while serving `/v1/responses` normally, so it is published under the Responses provider only.
 - Advertised model ids are the **upstream** Copilot ids (`claude-sonnet-5.5`, not the hyphenated `claude-sonnet-5-5` that `/v1/models` shows), because those are the ids Copilot accepts. Both spellings — and the `[1m]` context marker — are accepted by `/v1/chat/completions` and `/v1/messages`, so aliases copied out of `/v1/models` keep working.
 - The registry is a snapshot taken when the import runs. Re-run `kimi provider add …` after Copilot changes its model list.
 
