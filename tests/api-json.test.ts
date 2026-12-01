@@ -122,10 +122,12 @@ test("advertised model ids are the ids the server routes on", async () => {
   expect(entry.modalities?.input).toContain("image")
 })
 
-test("publishes one OpenAI provider and skips Responses-only models", async () => {
+test("publishes one OpenAI provider and drops refused chat endpoints", async () => {
   setModels([
     model("chat-only", { supported_endpoints: ["/chat/completions"] }),
     model("responses-only", { supported_endpoints: ["/responses"] }),
+    // `mai-code-2` shape: chat is declared but refused for this account with
+    // `no_available_model_endpoints`, while /v1/responses serves it.
     model("both", { supported_endpoints: ["/chat/completions", "/responses"] }),
     model("legacy-undeclared"),
   ])
@@ -133,12 +135,10 @@ test("publishes one OpenAI provider and skips Responses-only models", async () =
   const catalog = await readCatalog()
 
   // One provider is enough: Kimi Code streams through /chat/completions, and a
-  // Responses-only model under an `openai` provider would only fail at call
-  // time.
+  // model whose chat endpoint Copilot refuses would only fail at call time.
   expect(Object.keys(catalog)).toEqual(["github-copilot"])
   expect(catalog["github-copilot"].type).toBe("openai")
   expect(Object.keys(catalog["github-copilot"].models).toSorted()).toEqual([
-    "both",
     "chat-only",
     "legacy-undeclared",
   ])

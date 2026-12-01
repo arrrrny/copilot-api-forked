@@ -622,7 +622,7 @@ kimi -m github-copilot/claude-sonnet-5.5 -p "hello"
 ```
 
 - `--api-key` is the gateway's own `auth.apiKeys` value. While the gateway has no `auth.apiKeys` configured any placeholder (`local`) is accepted — but Kimi Code refuses to use a provider that carries no credential at all.
-- One provider is published — `github-copilot`, typed `openai`, so Kimi Code streams through `/v1/chat/completions`. Only models whose `supported_endpoints` include `/chat/completions` are listed; Responses-only models (`gpt-6-luna`, `gpt-5.3-codex`, `grok-*`, …) are intentionally absent and stay reachable through `/v1/responses` for clients that speak it.
+- One provider is published — `github-copilot`, typed `openai`, so Kimi Code streams through `/v1/chat/completions`. A model is listed only if its `supported_endpoints` include `/chat/completions` **and** it declares no Responses endpoint: Copilot's list is what a model *can* serve, not what your account may call. `mai-code-2` and `mai-code-2-flash` declare `/chat/completions` yet answer `no model endpoints available given user constraints` (`no_available_model_endpoints`) there while serving `/v1/responses` normally, so they are treated as Responses-only and stay out of the registry.
 - Advertised model ids are the **upstream** Copilot ids (`claude-sonnet-5.5`, not the hyphenated `claude-sonnet-5-5` that `/v1/models` shows), because those are the ids Copilot accepts. Both spellings — and the `[1m]` context marker — are accepted by `/v1/chat/completions` and `/v1/messages`, so aliases copied out of `/v1/models` keep working.
 - The registry is a snapshot taken when the import runs. Re-run `kimi provider add …` after Copilot changes its model list.
 

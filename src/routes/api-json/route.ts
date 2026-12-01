@@ -29,18 +29,38 @@ export const apiJsonRoutes = new Hono()
  * 2. A provider's `type` decides the endpoint Kimi calls for every model
  *    under it, while Copilot gates models per endpoint via
  *    `supported_endpoints`. One OpenAI (streaming chat-completions) provider
- *    is published, so only models that serve `/chat/completions` appear;
- *    Responses-only models are reachable through `/v1/responses` directly.
+ *    is published, so only models that actually serve `/chat/completions`
+ *    appear; Responses-only models are reachable through `/v1/responses`
+ *    directly.
  */
 
 const CHAT_COMPLETIONS_ENDPOINT = "/chat/completions"
+const RESPONSES_ENDPOINTS = ["/responses", "ws:/responses"]
 
 const DEFAULT_REASONING_EFFORTS = ["low", "medium", "high"]
 
-/** Models that declare no endpoints predate the field; assume chat works. */
+const declaredEndpoints = (model: Model): Array<string> =>
+  model.supported_endpoints ?? []
+
+/**
+ * Models that declare no endpoints predate the field; assume chat works.
+ *
+ * A declared Responses endpoint means the model is Responses-first for this
+ * account, even when it also lists `/chat/completions`: `mai-code-2` and
+ * `mai-code-2-flash` answer `no model endpoints available given user
+ * constraints` (`no_available_model_endpoints`) on chat while serving
+ * `/v1/responses` normally. Publishing them under an `openai` provider hands
+ * Kimi aliases that can only fail, so they stay out of the registry.
+ */
 const servesChatCompletions = (model: Model): boolean => {
-  const endpoints = model.supported_endpoints ?? []
-  return endpoints.length === 0 || endpoints.includes(CHAT_COMPLETIONS_ENDPOINT)
+  const endpoints = declaredEndpoints(model)
+  if (endpoints.length === 0) {
+    return true
+  }
+  if (endpoints.some((endpoint) => RESPONSES_ENDPOINTS.includes(endpoint))) {
+    return false
+  }
+  return endpoints.includes(CHAT_COMPLETIONS_ENDPOINT)
 }
 
 const toRegistryModel = (model: Model): Record<string, unknown> => {
