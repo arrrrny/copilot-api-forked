@@ -9,7 +9,7 @@ import {
 } from "./lib/request-auth"
 import { traceIdMiddleware } from "./lib/trace"
 import { zstdDecompressionMiddleware } from "./lib/zstd-request"
-import { apiJsonRoutes } from "./routes/api-json/route"
+import { apiJsonRoutes, serveCatalog } from "./routes/api-json/route"
 import { completionRoutes } from "./routes/chat-completions/route"
 import { configRoutes } from "./routes/admin/config/route"
 import { embeddingRoutes } from "./routes/embeddings/route"
@@ -52,8 +52,7 @@ server.get("/", (c) => {
   // If the request looks like a catalog fetch (accepts JSON), serve api.json
   const accept = c.req.header("accept") ?? ""
   if (accept.includes("application/json") || accept.includes("*/*")) {
-    // Forward to the api.json handler
-    return apiJsonRoutes.fetch(c.req.raw)
+    return serveCatalog(c.req.url)
   }
   return c.text("Server running")
 })

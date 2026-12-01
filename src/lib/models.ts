@@ -20,14 +20,24 @@ export interface NormalizedSdkModelId {
   version: string
 }
 
+/**
+ * Strips the `[1m]` context-window marker that this server publishes in
+ * `/models` (and that Claude Code clients echo back). It is a client-side
+ * annotation, not part of the upstream model id.
+ */
+export const stripContextSuffix = (modelId: string): string =>
+  modelId.replace(/\[1m\]$/i, "")
+
 export const findEndpointModel = (sdkModelId: string): Model | undefined => {
   const models = state.models?.data ?? []
-  const exactMatch = models.find((m) => m.id === sdkModelId)
+  const requested = stripContextSuffix(sdkModelId)
+
+  const exactMatch = models.find((m) => m.id === requested)
   if (exactMatch) {
     return exactMatch
   }
 
-  const normalized = normalizeSdkModelId(sdkModelId)
+  const normalized = normalizeSdkModelId(requested)
   if (!normalized) {
     return undefined
   }

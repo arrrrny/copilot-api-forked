@@ -6,6 +6,7 @@ import { streamSSE, type SSEMessage } from "hono/streaming"
 import { awaitApproval } from "~/lib/approval"
 import { resolveMappedModel } from "~/lib/config"
 import { createHandlerLogger, debugJson } from "~/lib/logger"
+import { findEndpointModel } from "~/lib/models"
 import { parseProviderModelAlias } from "~/lib/provider-model"
 import { checkRateLimit } from "~/lib/rate-limit"
 import { state } from "~/lib/state"
@@ -48,10 +49,16 @@ export async function handleCompletion(c: Context) {
 
   debugJson(logger, "Request payload:", payload)
 
-  // Find the selected model
-  const selectedModel = state.models?.data.find(
-    (model) => model.id === payload.model,
-  )
+  // Find the selected model. Client-facing ids — the hyphenated Claude ids
+  // this server publishes in /models and the `[1m]` context marker — resolve
+  // to the upstream id Copilot accepts, as on the /v1/messages path.
+  const selectedModel = findEndpointModel(payload.model)
+  if (selectedModel && selectedModel.id !== payload.model) {
+    consola.debug(
+      `Resolved endpoint model: ${payload.model} -> ${selectedModel.id}`,
+    )
+    payload.model = selectedModel.id
+  }
 
   if (selectedModel?.id === "gpt-5.4") {
     return c.json(

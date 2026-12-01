@@ -329,6 +329,7 @@ These endpoints mimic the OpenAI API structure.
 | `POST /v1/chat/completions` | `POST` | Creates a model response for the given chat conversation. Supports `provider/model` aliases for `openai-compatible` providers. |
 | `GET /v1/models`            | `GET`  | Lists the currently available models.                            |
 | `POST /v1/embeddings`       | `POST` | Creates an embedding vector representing the input text.         |
+| `GET /api.json`             | `GET`  | Provider/model registry in `models.dev` format for Kimi Code custom registries. Also served at `/` when the client accepts JSON. |
 
 ### Anthropic Compatible Endpoints
 
@@ -609,6 +610,27 @@ enabled = false
 
 > [!NOTE]
 > This configuration is specific to Codex and the GitHub Copilot provider. `name` must be set to `"OpenAI"`. It can help mitigate Codex local compact cache miss issues. If you have enabled `useResponsesApiContextManagement` (Responses API context management compaction), `remote_compaction_v2` or local compact is generally not triggered, but it may still occur when tool results return a large number of tokens.
+
+## Using with Kimi Code
+
+This gateway publishes a `models.dev`-shaped registry at `GET /api.json` that Kimi Code imports as a custom registry:
+
+```bash
+kimi provider add http://localhost:4141/api.json --api-key local
+kimi provider list        # github-copilot (openai) + github-copilot-responses (openai_responses)
+kimi -m github-copilot/claude-sonnet-5.5 -p "hello"
+```
+
+- `--api-key` is the gateway's own `auth.apiKeys` value. While the gateway has no `auth.apiKeys` configured any placeholder (`local`) is accepted — but Kimi Code refuses to use a provider that carries no credential at all.
+- The registry publishes **two** providers, because Copilot gates models per endpoint:
+
+  | Provider                    | Type               | Serves                                                                       |
+  | --------------------------- | ------------------ | ---------------------------------------------------------------------------- |
+  | `github-copilot`            | `openai`           | models whose `supported_endpoints` include `/chat/completions`               |
+  | `github-copilot-responses`  | `openai_responses` | Responses-only models (`gpt-6-luna`, `gpt-5.3-codex`, `grok-*`, …)           |
+
+- Advertised model ids are the **upstream** Copilot ids (`claude-sonnet-5.5`, not the hyphenated `claude-sonnet-5-5` that `/v1/models` shows), because those are the ids Copilot accepts. Both spellings — and the `[1m]` context marker — are accepted by `/v1/chat/completions` and `/v1/messages`, so aliases copied out of `/v1/models` keep working.
+- The registry is a snapshot taken when the import runs. Re-run `kimi provider add …` after Copilot changes its model list.
 
 ## Plugin Integrations
 
