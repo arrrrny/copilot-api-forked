@@ -1,7 +1,10 @@
 #!/bin/bash
 # launchd entrypoint for com.copilot-api-forked.
-# Ensures dependencies and build output exist before starting the server, so
-# the agent self-heals after a `git clean`, branch switch, or fresh clone.
+#
+# Runs the server straight from `src/` so a `git pull` takes effect on the next
+# restart: no build step in the login path, and no stale `dist/` bundle serving
+# yesterday's code. (A `bun run build` here looked harmless and was not —
+# tsdown hung under launchd and left the agent without a server.)
 set -euo pipefail
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -16,13 +19,4 @@ if [ ! -d node_modules/hono ]; then
   bun install
 fi
 
-if [ ! -f dist/main.js ] \
-  || [ -n "$(find src -newer dist/main.js -print -quit 2>/dev/null)" ]
-then
-  # The agent runs dist/, so a `git pull` alone would keep serving the previous
-  # build: rebuild whenever any source file is newer than the bundle.
-  echo "[ensure-running] dist/main.js missing or stale - building..."
-  bun run build
-fi
-
-exec bun run dist/main.js start
+exec bun run src/main.ts start

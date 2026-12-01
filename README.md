@@ -628,11 +628,17 @@ kimi -m github-copilot/claude-sonnet-5.5 -p "hello"
 
 ## Running as a login service (macOS)
 
-`com.copilot-api-forked.plist` is the canonical LaunchAgent: it runs `scripts/ensure-running.sh` at login (`RunAtLoad`), keeps the server alive (`KeepAlive`), and installs dependencies / builds `dist/` itself if either is missing. `com.copilot-api-forked.logrotate.plist` caps its logs hourly.
+`com.copilot-api-forked.plist` is the canonical LaunchAgent: it runs `scripts/ensure-running.sh` at login (`RunAtLoad`), keeps the server alive (`KeepAlive`), installs dependencies when `node_modules` is missing, and runs the server straight from `src/`. No build step sits in the login path — `dist/` is only the published CLI bundle, and rebuilding inside the agent once hung under launchd and left it without a server. `com.copilot-api-forked.logrotate.plist` caps its logs hourly.
 
 ```bash
 cp com.copilot-api-forked.plist ~/Library/LaunchAgents/
 launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.copilot-api-forked.plist
+```
+
+Update a host — `git pull` then restart, since the agent serves source:
+
+```bash
+git -C ~/Developer/copilot-api-forked pull --ff-only
 launchctl kickstart -k gui/$(id -u)/com.copilot-api-forked
 ```
 
